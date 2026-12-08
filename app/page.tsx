@@ -1,4 +1,9 @@
 
+import {
+  getMarketplaceCategories,
+  getApprovedProducts,
+} from "@/lib/supabase";
+
 const categories = [
   { icon: "👕", name: "Mode" },
   { icon: "📱", name: "Électronique" },
@@ -38,6 +43,14 @@ const products = [
   },
 ];
 
+const iconByCategory: Record<string, string> = {
+  mode: "👕",
+  electronique: "📱",
+  maison: "🏠",
+  beaute: "✨",
+  "produits-numeriques": "📚",
+};
+
 const steps = [
   {
     number: "01",
@@ -59,7 +72,39 @@ const steps = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const [liveCategories, liveProducts] = await Promise.all([
+    getMarketplaceCategories(),
+    getApprovedProducts(),
+  ]);
+
+  const displayedCategories =
+    liveCategories.length > 0
+      ? liveCategories.map((category) => ({
+          icon: iconByCategory[category.slug] ?? "🛍️",
+          name: category.name,
+        }))
+      : categories;
+
+  const displayedProducts =
+    liveProducts.length > 0
+      ? liveProducts.map((product) => ({
+          icon:
+            product.product_type === "digital" ? "📘" : "🛍️",
+          name: product.title,
+          category:
+            product.product_type === "digital"
+              ? "Produit numérique"
+              : "Produit physique",
+          description: product.description,
+          price: `${Number(product.price).toFixed(2)} ${product.currency}`,
+          isDemo: false,
+        }))
+      : products.map((product) => ({
+          ...product,
+          isDemo: true,
+        }));
+
   return (
     <>
       <header className="site-header">
@@ -136,13 +181,15 @@ export default function Home() {
             </div>
 
             <div className="category-grid">
-              {categories.map((category) => (
+              {displayedCategories.map((category) => (
                 <a
                   href="#produits"
                   className="category-card"
                   key={category.name}
                 >
-                  <span className="category-icon">{category.icon}</span>
+                  <span className="category-icon">
+                    {category.icon}
+                  </span>
                   {category.name}
                 </a>
               ))}
@@ -155,13 +202,14 @@ export default function Home() {
             <div className="section-heading">
               <h2>Découvrez des produits</h2>
               <p>
-                Voici des exemples de présentation. Les annonces réelles
-                seront ajoutées après la connexion de la base de données.
+                {liveProducts.length > 0
+                  ? "Produits publiés et approuvés sur GLOBAL MARKET."
+                  : "Les annonces réelles apparaîtront ici après approbation des vendeurs."}
               </p>
             </div>
 
             <div className="product-grid">
-              {products.map((product) => (
+              {displayedProducts.map((product) => (
                 <article className="product-card" key={product.name}>
                   <div className="product-image" aria-hidden="true">
                     {product.icon}
@@ -174,9 +222,12 @@ export default function Home() {
                     <div className="product-price">
                       {product.price}
                     </div>
-                    <span className="demo-label">
-                      Produit de démonstration
-                    </span>
+
+                    {product.isDemo && (
+                      <span className="demo-label">
+                        Produit de démonstration
+                      </span>
+                    )}
                   </div>
                 </article>
               ))}
@@ -214,9 +265,14 @@ export default function Home() {
               Soumettez votre demande d'accès. Après vérification et
               approbation, vous pourrez préparer vos annonces.
             </p>
-            <a href="mailto:contact@globalmarket.example" className="btn btn-accent">
+
+            <a
+              href="mailto:contact@globalmarket.example"
+              className="btn btn-accent"
+            >
               Nous contacter
             </a>
+
             <p>
               Les paiements et les commandes seront organisés directement
               entre acheteurs et vendeurs au lancement. Les paiements
