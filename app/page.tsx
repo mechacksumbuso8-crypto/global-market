@@ -4,6 +4,10 @@ import {
   getApprovedProducts,
 } from "@/lib/supabase";
 
+type HomeProps = {
+  searchParams?: Promise<{ recherche?: string }>;
+};
+
 const categories = [
   { icon: "👕", name: "Mode" },
   { icon: "📱", name: "Électronique" },
@@ -72,7 +76,11 @@ const steps = [
   },
 ];
 
-export default async function Home() {
+export default async function Home({ searchParams }: HomeProps) {
+  const params = await searchParams;
+  const searchTerm = (params?.recherche ?? "").trim();
+  const normalizedSearch = searchTerm.toLocaleLowerCase("fr");
+
   const [liveCategories, liveProducts] = await Promise.all([
     getMarketplaceCategories(),
     getApprovedProducts(),
@@ -86,11 +94,10 @@ export default async function Home() {
         }))
       : categories;
 
-  const displayedProducts =
+  const allDisplayedProducts =
     liveProducts.length > 0
       ? liveProducts.map((product) => ({
-          icon:
-            product.product_type === "digital" ? "📘" : "🛍️",
+          icon: product.product_type === "digital" ? "📘" : "🛍️",
           name: product.title,
           category:
             product.product_type === "digital"
@@ -104,6 +111,14 @@ export default async function Home() {
           ...product,
           isDemo: true,
         }));
+
+  const displayedProducts = normalizedSearch
+    ? allDisplayedProducts.filter((product) =>
+        `${product.name} ${product.category} ${product.description}`
+          .toLocaleLowerCase("fr")
+          .includes(normalizedSearch)
+      )
+    : allDisplayedProducts;
 
   return (
     <>
@@ -155,10 +170,11 @@ export default async function Home() {
                 </a>
               </div>
 
-              <form action="#produits" method="get" className="search-box">
+              <form action="/" method="get" className="search-box">
                 <input
                   type="search"
                   name="recherche"
+                  defaultValue={searchTerm}
                   placeholder="Que recherchez-vous aujourd'hui ?"
                   aria-label="Rechercher un produit"
                 />
@@ -200,7 +216,11 @@ export default async function Home() {
         <section className="section" id="produits">
           <div className="container">
             <div className="section-heading">
-              <h2>Découvrez des produits</h2>
+              <h2>
+                {searchTerm
+                  ? `Résultats pour : ${searchTerm}`
+                  : "Découvrez des produits"}
+              </h2>
               <p>
                 {liveProducts.length > 0
                   ? "Produits publiés et approuvés sur GLOBAL MARKET."
@@ -208,30 +228,37 @@ export default async function Home() {
               </p>
             </div>
 
-            <div className="product-grid">
-              {displayedProducts.map((product) => (
-                <article className="product-card" key={product.name}>
-                  <div className="product-image" aria-hidden="true">
-                    {product.icon}
-                  </div>
-
-                  <div className="product-info">
-                    <p>{product.category}</p>
-                    <h3>{product.name}</h3>
-                    <p>{product.description}</p>
-                    <div className="product-price">
-                      {product.price}
+            {displayedProducts.length > 0 ? (
+              <div className="product-grid">
+                {displayedProducts.map((product) => (
+                  <article className="product-card" key={product.name}>
+                    <div className="product-image" aria-hidden="true">
+                      {product.icon}
                     </div>
 
-                    {product.isDemo && (
-                      <span className="demo-label">
-                        Produit de démonstration
-                      </span>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
+                    <div className="product-info">
+                      <p>{product.category}</p>
+                      <h3>{product.name}</h3>
+                      <p>{product.description}</p>
+                      <div className="product-price">
+                        {product.price}
+                      </div>
+
+                      {product.isDemo && (
+                        <span className="demo-label">
+                          Produit de démonstration
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p>
+                Aucun produit ne correspond à votre recherche.
+                Essayez un autre mot.
+              </p>
+            )}
           </div>
         </section>
 
